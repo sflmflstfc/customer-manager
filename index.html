@@ -1,0 +1,275 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SFL & MFL Customer Manager</title>
+<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<style>
+body{font-family:Arial,sans-serif;margin:20px;background:#f5f5f5;color:#333;}
+h2,h3{color:#444;}
+input,button{margin:5px 0;padding:8px;width:100%;box-sizing:border-box;border:1px solid #ccc;border-radius:4px;}
+button{width:auto;background:#007bff;color:white;border:none;cursor:pointer;}
+button:hover{background:#0056b3;}
+table{border-collapse:collapse;width:100%;margin-top:10px;background:white;}
+table th,table td{border:1px solid #ccc;padding:8px;text-align:left;}
+table th{background:#007bff;color:white;}
+tr:nth-child(even){background:#f2f2f2;}
+.address-section{margin-bottom:10px;padding:10px;border:1px solid #ddd;border-radius:6px;background:#fafafa;}
+#photoPreview{display:none;width:100%;max-width:320px;margin-top:10px;border:1px solid #ccc;border-radius:4px;}
+#gpsInfo{margin-top:5px;}
+#searchInput{width:50%;padding:8px;margin-bottom:10px;}
+video{width:320px;height:240px;border:1px solid #ccc;border-radius:4px;margin-top:10px;}
+</style>
+</head>
+<body>
+
+<h2>SFL & MFL Customer Manager</h2>
+
+<div id="formDiv">
+<h3>Customer Details</h3>
+<label>Name:</label><input type="text" id="name">
+<label>Father/Husband Name:</label><input type="text" id="father">
+<label>Date of Birth:</label><input type="date" id="dob">
+<label>Nature of Work:</label><input type="text" id="nature">
+<label>Mobile 1:</label><input type="text" id="m1">
+<label>Mobile 2:</label><input type="text" id="m2">
+<label>Mobile 3:</label><input type="text" id="m3">
+<label>Email:</label><input type="text" id="email">
+
+<div id="presentAddresses">
+<h4>Present Address</h4>
+<div class="address-section">
+<label>Address Line 1:</label><input type="text" class="p_line1">
+<label>Address Line 2:</label><input type="text" class="p_line2">
+<label>City:</label><input type="text" class="p_city">
+<label>District:</label><input type="text" class="p_dist">
+<label>State:</label><input type="text" class="p_state">
+<label>Pincode:</label><input type="text" class="p_pin">
+</div>
+</div>
+
+<div id="workAddresses">
+<h4>Work Address</h4>
+<div class="address-section">
+<label>Address Line 1:</label><input type="text" class="w_line1">
+<label>Address Line 2:</label><input type="text" class="w_line2">
+<label>City:</label><input type="text" class="w_city">
+<label>District:</label><input type="text" class="w_dist">
+<label>State:</label><input type="text" class="w_state">
+<label>Pincode:</label><input type="text" class="w_pin">
+</div>
+</div>
+
+<button id="saveBtn">Save Customer</button>
+<button id="deleteAllBtn" style="background:#dc3545;">Delete All Customers</button>
+
+<h4>Import Customers from Excel/CSV</h4>
+<input type="file" id="importFile" accept=".xlsx,.xls,.csv">
+<button id="importBtn">Import Excel/CSV</button>
+<button id="exportBtn" style="background:#28a745;">Export All to Excel</button>
+</div>
+
+<h3>Search Customers</h3>
+<input type="text" id="searchInput" placeholder="Search by Name or Mobile">
+
+<h3>Customer List</h3>
+<table id="customerTable">
+<thead>
+<tr>
+<th>Name</th><th>Father/Husband</th><th>DOB</th><th>Mobiles</th><th>Email</th><th>Nature</th>
+<th>Present Address</th><th>Work Address</th><th>Selfy</th><th>GPS</th><th>Actions</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<h3>Selfy + GPS Capture</h3>
+<video id="video" autoplay></video>
+<canvas id="canvas" style="display:none;"></canvas>
+<img id="photoPreview" src="">
+<div id="gpsInfo"></div>
+<button id="captureBtn">Capture Selfy + GPS</button>
+
+<script>
+const webAppURL="https://script.google.com/macros/s/AKfycby-x0h2yrSHkM6yZsE44bbjraX6IlDXd1gklDzSDToqrvB3A1cEL26_V-qwGbF0vvMv/exec";
+let data=[], editingId=null;
+
+// Form data
+function collectCustomerFormData(){
+  function getAddress(section,prefix){
+    return {
+      line1: section.querySelector('.'+prefix+'_line1').value,
+      line2: section.querySelector('.'+prefix+'_line2').value,
+      city: section.querySelector('.'+prefix+'_city').value,
+      district: section.querySelector('.'+prefix+'_dist').value,
+      state: section.querySelector('.'+prefix+'_state').value,
+      pincode: section.querySelector('.'+prefix+'_pin').value
+    };
+  }
+  return {
+    id: editingId || Date.now().toString(),
+    name: document.getElementById('name').value.toUpperCase(),
+    father: document.getElementById('father').value.toUpperCase(),
+    dob: document.getElementById('dob').value,
+    nature: document.getElementById('nature').value.toUpperCase(),
+    m1: document.getElementById('m1').value,
+    m2: document.getElementById('m2').value,
+    m3: document.getElementById('m3').value,
+    email: document.getElementById('email').value,
+    present: getAddress(document.getElementById('presentAddresses'),'p'),
+    work: getAddress(document.getElementById('workAddresses'),'w'),
+    selfieUrl:'',
+    gps:{}
+  };
+}
+
+// Local Storage
+function saveDataToLocal(){localStorage.setItem('customers',JSON.stringify(data));}
+function loadDataFromLocal(){data=JSON.parse(localStorage.getItem('customers')||'[]'); renderList();}
+
+// Render table
+function renderList(){
+  const tbody=document.querySelector('#customerTable tbody'); tbody.innerHTML='';
+  data.forEach(c=>{
+    const tr=document.createElement('tr');
+    const presentAddr=`${c.present.line1}, ${c.present.line2}, ${c.present.city}, ${c.present.district}, ${c.present.state}, ${c.present.pincode}`;
+    const workAddr=`${c.work.line1}, ${c.work.line2}, ${c.work.city}, ${c.work.district}, ${c.work.state}, ${c.work.pincode}`;
+    tr.innerHTML=`
+      <td>${c.name}</td>
+      <td>${c.father}</td>
+      <td>${c.dob}</td>
+      <td>${c.m1},${c.m2},${c.m3}</td>
+      <td>${c.email}</td>
+      <td>${c.nature}</td>
+      <td>${presentAddr}</td>
+      <td>${workAddr}</td>
+      <td>${c.selfieUrl?'<a href="'+c.selfieUrl+'" target="_blank">View</a>':''}</td>
+      <td>${c.gps.lat||''},${c.gps.lon||''}</td>
+      <td>
+        <button onclick="editCustomer('${c.id}')">Edit</button>
+        <button onclick="deleteCustomer('${c.id}')">Delete</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// Edit/Delete
+function editCustomer(id){
+  editingId=id; const c=data.find(d=>d.id===id);
+  document.getElementById('name').value=c.name;
+  document.getElementById('father').value=c.father;
+  document.getElementById('dob').value=c.dob;
+  document.getElementById('nature').value=c.nature;
+  document.getElementById('m1').value=c.m1;
+  document.getElementById('m2').value=c.m2;
+  document.getElementById('m3').value=c.m3;
+  document.getElementById('email').value=c.email;
+  document.querySelector('.p_line1').value=c.present.line1;
+  document.querySelector('.p_line2').value=c.present.line2;
+  document.querySelector('.p_city').value=c.present.city;
+  document.querySelector('.p_dist').value=c.present.district;
+  document.querySelector('.p_state').value=c.present.state;
+  document.querySelector('.p_pin').value=c.present.pincode;
+  document.querySelector('.w_line1').value=c.work.line1;
+  document.querySelector('.w_line2').value=c.work.line2;
+  document.querySelector('.w_city').value=c.work.city;
+  document.querySelector('.w_dist').value=c.work.district;
+  document.querySelector('.w_state').value=c.work.state;
+  document.querySelector('.w_pin').value=c.work.pincode;
+}
+
+function deleteCustomer(id){if(confirm("Are you sure to delete this customer?")){data=data.filter(d=>d.id!==id);saveDataToLocal();renderList();}}
+
+document.getElementById('deleteAllBtn').addEventListener('click',()=>{
+  if(confirm("Are you sure to DELETE ALL customers? This action cannot be undone.")){data=[]; saveDataToLocal(); renderList();}
+});
+
+// Backup to Google Sheet
+function backupToGoogleSheet(customer){
+  fetch(webAppURL,{method:'POST',body:JSON.stringify(customer)})
+  .then(res=>res.text()).then(txt=>console.log('Backup Success:',txt))
+  .catch(err=>console.error('Backup Failed:',err));
+}
+
+// Save Customer
+document.getElementById('saveBtn').addEventListener('click',()=>{
+  const c=collectCustomerFormData();
+  if(editingId){data=data.map(d=>d.id===editingId?c:d);} else {data.unshift(c);}
+  saveDataToLocal(); backupToGoogleSheet(c); editingId=null; renderList();
+});
+
+loadDataFromLocal();
+
+// Import Excel/CSV
+document.getElementById('importBtn').addEventListener('click',()=>{
+  const file=document.getElementById('importFile').files[0];
+  if(!file){alert('Select a file first'); return;}
+  const reader=new FileReader();
+  reader.onload=function(e){
+    const wb=XLSX.read(e.target.result,{type:'array'});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const json=XLSX.utils.sheet_to_json(ws,{defval:""});
+    data=json.map(r=>({...r,id:r.id||Date.now().toString()}));
+    saveDataToLocal(); renderList(); alert('Import successful!');
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+// Export to Excel
+document.getElementById('exportBtn').addEventListener('click',()=>{
+  const ws=XLSX.utils.json_to_sheet(data);
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Customers');
+  XLSX.writeFile(wb,'SFL_MFL_Customers.xlsx');
+});
+
+// Search
+document.getElementById('searchInput').addEventListener('input',e=>{
+  const val=e.target.value.toLowerCase();
+  const filtered=data.filter(c=>c.name.toLowerCase().includes(val)||c.m1.includes(val)||c.m2.includes(val)||c.m3.includes(val));
+  const tbody=document.querySelector('#customerTable tbody'); tbody.innerHTML='';
+  filtered.forEach(c=>{
+    const tr=document.createElement('tr');
+    const presentAddr=`${c.present.line1}, ${c.present.line2}, ${c.present.city}, ${c.present.district}, ${c.present.state}, ${c.present.pincode}`;
+    const workAddr=`${c.work.line1}, ${c.work.line2}, ${c.work.city}, ${c.work.district}, ${c.work.state}, ${c.work.pincode}`;
+    tr.innerHTML=`
+      <td>${c.name}</td>
+      <td>${c.father}</td>
+      <td>${c.dob}</td>
+      <td>${c.m1},${c.m2},${c.m3}</td>
+      <td>${c.email}</td>
+      <td>${c.nature}</td>
+      <td>${presentAddr}</td>
+      <td>${workAddr}</td>
+      <td>${c.selfieUrl?'<a href="'+c.selfieUrl+'" target="_blank">View</a>':''}</td>
+      <td>${c.gps.lat||''},${c.gps.lon||''}</td>
+      <td>
+        <button onclick="editCustomer('${c.id}')">Edit</button>
+        <button onclick="deleteCustomer('${c.id}')">Delete</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+});
+
+// Selfy + GPS
+const video=document.getElementById('video');
+navigator.mediaDevices.getUserMedia({video:true}).then(stream=>video.srcObject=stream).catch(err=>console.error(err));
+document.getElementById('captureBtn').addEventListener('click',()=>{
+  const canvas=document.getElementById('canvas');
+  canvas.width=video.videoWidth; canvas.height=video.videoHeight;
+  const ctx=canvas.getContext('2d'); ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  const imgData=canvas.toDataURL('image/png'); document.getElementById('photoPreview').src=imgData; document.getElementById('photoPreview').style.display='block';
+  if(navigator.geolocation){navigator.geolocation.getCurrentPosition(pos=>{
+    const lat=pos.coords.latitude, lon=pos.coords.longitude;
+    document.getElementById('gpsInfo').innerText=`Lat: ${lat}, Lon: ${lon}`;
+    if(editingId){ const cust=data.find(d=>d.id===editingId); cust.selfieUrl=imgData; cust.gps={lat,lon}; saveDataToLocal(); renderList();}
+  });}
+  alert('Selfy & GPS captured and saved!');
+});
+</script>
+
+</body>
+</html>
