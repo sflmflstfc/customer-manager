@@ -1,28 +1,129 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SFL & MFL Customer Manager</title>
-<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SFL & MFL Customer Manager (Fixed Login)</title>
+
+<!-- XLSX for import/export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
 <style>
-body{font-family:Arial,sans-serif;margin:20px;background:#f5f5f5;color:#333;}
-h2,h3{color:#444;}
-input,button{margin:5px 0;padding:8px;width:100%;box-sizing:border-box;border:1px solid #ccc;border-radius:4px;}
-button{width:auto;background:#007bff;color:white;border:none;cursor:pointer;}
+body{font-family:Arial,sans-serif;margin:0;padding:0;background:#f5f5f5;color:#333;}
+h2,h3,h4{color:#444;margin:0 0 8px;}
+.container{padding:20px;max-width:1100px;margin:0 auto;}
+input,button,select,textarea{margin:5px 0;padding:8px;width:100%;box-sizing:border-box;border:1px solid #ccc;border-radius:4px;}
+button{width:auto;background:#007bff;color:white;border:none;cursor:pointer;font-size:14px;padding:8px 12px;}
 button:hover{background:#0056b3;}
-table{border-collapse:collapse;width:100%;margin-top:10px;background:white;}
+button:disabled{background:#999;cursor:not-allowed;}
+table{border-collapse:collapse;width:100%;margin-top:10px;background:white;font-size:12px;}
 table th,table td{border:1px solid #ccc;padding:8px;text-align:left;}
 table th{background:#007bff;color:white;}
 tr:nth-child(even){background:#f2f2f2;}
 .address-section{margin-bottom:10px;padding:10px;border:1px solid #ddd;border-radius:6px;background:#fafafa;}
 #photoPreview{display:none;width:100%;max-width:320px;margin-top:10px;border:1px solid #ccc;border-radius:4px;}
-#gpsInfo{margin-top:5px;}
+#gpsInfo{margin-top:5px;font-weight:bold;color:green;}
 #searchInput{width:50%;padding:8px;margin-bottom:10px;}
 video{width:320px;height:240px;border:1px solid #ccc;border-radius:4px;margin-top:10px;}
+.btn-group{display:flex;gap:10px;flex-wrap:wrap;}
+.success{color:green;font-weight:bold;}
+.error{color:red;font-weight:bold;}
+.login-container{max-width:450px;margin:80px auto;padding:30px;background:white;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,0.1);}
+.login-container h2{text-align:center;color:#007bff;margin-bottom:10px;}
+.hidden{display:none;}
+#mainApp{display:none;padding:20px;}
+.user-info{background:linear-gradient(135deg, #667eea 0%, #764ba2 100%);color:white;padding:15px 20px;margin:-20px -20px 20px -20px;border-radius:0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;}
+.user-info span{font-weight:bold;}
+.user-info .role{background:rgba(255,255,255,0.3);padding:3px 10px;border-radius:15px;font-size:12px;margin-left:10px;}
+.logout-btn{background:#dc3545 !important;padding:8px 15px !important;width:auto !important;}
+.action-btns{display:flex;gap:5px;flex-wrap:wrap;}
+.action-btns button{font-size:11px;padding:5px 8px;}
+.admin-panel{background:#fff3cd;border:1px solid #ffc107;padding:15px;border-radius:6px;margin-bottom:20px;}
+.admin-panel h4{margin-top:0;color:#856404;}
+.employee-card{background:white;padding:10px;margin:5px 0;border-radius:4px;border:1px solid #ddd;display:flex;justify-content:space-between;align-items:center;}
+.employee-card span{font-weight:bold;}
+.tab-buttons{display:flex;gap:10px;margin-bottom:20px;border-bottom:2px solid #ddd;}
+.tab-buttons button{border-radius:4px 4px 0 0;border:none;background:#e9ecef;color:#333;padding:10px 20px;width:auto;}
+.tab-buttons button.active{background:#007bff;color:white;}
+.tab-content{display:none;}
+.tab-content.active{display:block;}
+.small{font-size:13px;color:#555;}
 </style>
 </head>
 <body>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen">
+  <div class="login-container">
+    <h2>🔐 SFL & MFL Manager</h2>
+    <p style="text-align:center;color:#666;margin-bottom:20px;">Secure Login System</p>
+    
+    <label>Mobile Number:</label>
+    <input type="tel" id="loginMobile" placeholder="10-digit mobile number" maxlength="10">
+    
+    <label>PIN (4-digit):</label>
+    <input type="password" id="loginPin" placeholder="Enter 4-digit PIN" maxlength="4">
+    
+    <button id="loginBtn">Login</button>
+    <div id="loginStatus" style="margin-top:15px;text-align:center;"></div>
+    
+    <div style="margin-top:20px;padding-top:20px;border-top:1px solid #ddd;text-align:center;">
+      <p style="color:#666;font-size:13px;margin:10px 0;">
+        <strong>📌 Need Access?</strong><br>
+        Contact Admin to create your account
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="mainApp" class="hidden container">
+
+<div class="user-info">
+  <div>
+    <span>👤 <span id="currentUserName"></span></span>
+    <span class="role" id="currentUserRole"></span>
+    <br>
+    <small>📱 <span id="currentUserMobile"></span></small>
+  </div>
+  <button class="logout-btn" id="logoutBtn">Logout</button>
+</div>
+
+<!-- ADMIN PANEL -->
+<div id="adminPanel" class="admin-panel hidden">
+  <h4>👑 Admin Panel - Employee Management</h4>
+  
+  <h5>Create New Employee</h5>
+  <label>Employee Name:</label>
+  <input type="text" id="empName" placeholder="Enter employee name">
+  
+  <label>Mobile Number:</label>
+  <input type="tel" id="empMobile" placeholder="10-digit mobile" maxlength="10">
+  
+  <label>PIN (4-digit):</label>
+  <input type="password" id="empPin" placeholder="4-digit PIN" maxlength="4">
+  
+  <label>Role:</label>
+  <select id="empRole">
+    <option value="employee">Employee</option>
+    <option value="admin">Admin</option>
+  </select>
+  
+  <button id="createEmpBtn" style="background:#28a745;margin-top:10px;">Create Employee</button>
+  <div id="empCreateStatus"></div>
+  
+  <h5 style="margin-top:20px;">All Users</h5>
+  <div id="employeeList"></div>
+</div>
+
+<!-- TABS -->
+<div class="tab-buttons">
+  <button class="tab-btn active" onclick="switchTab('customers')">👥 Customers</button>
+  <button class="tab-btn" onclick="switchTab('activity')">📊 Activity Log</button>
+</div>
+
+<!-- CUSTOMERS TAB -->
+<div id="customersTab" class="tab-content active">
 
 <h2>SFL & MFL Customer Manager</h2>
 
@@ -32,10 +133,10 @@ video{width:320px;height:240px;border:1px solid #ccc;border-radius:4px;margin-to
 <label>Father/Husband Name:</label><input type="text" id="father">
 <label>Date of Birth:</label><input type="date" id="dob">
 <label>Nature of Work:</label><input type="text" id="nature">
-<label>Mobile 1:</label><input type="text" id="m1">
-<label>Mobile 2:</label><input type="text" id="m2">
-<label>Mobile 3:</label><input type="text" id="m3">
-<label>Email:</label><input type="text" id="email">
+<label>Mobile 1:</label><input type="text" id="m1" maxlength="10">
+<label>Mobile 2:</label><input type="text" id="m2" maxlength="10">
+<label>Mobile 3:</label><input type="text" id="m3" maxlength="10">
+<label>Email:</label><input type="email" id="email">
 
 <div id="presentAddresses">
 <h4>Present Address</h4>
@@ -45,7 +146,7 @@ video{width:320px;height:240px;border:1px solid #ccc;border-radius:4px;margin-to
 <label>City:</label><input type="text" class="p_city">
 <label>District:</label><input type="text" class="p_dist">
 <label>State:</label><input type="text" class="p_state">
-<label>Pincode:</label><input type="text" class="p_pin">
+<label>Pincode:</label><input type="text" class="p_pin" maxlength="6">
 </div>
 </div>
 
@@ -57,219 +158,695 @@ video{width:320px;height:240px;border:1px solid #ccc;border-radius:4px;margin-to
 <label>City:</label><input type="text" class="w_city">
 <label>District:</label><input type="text" class="w_dist">
 <label>State:</label><input type="text" class="w_state">
-<label>Pincode:</label><input type="text" class="w_pin">
+<label>Pincode:</label><input type="text" class="w_pin" maxlength="6">
 </div>
 </div>
 
-<button id="saveBtn">Save Customer</button>
-<button id="deleteAllBtn" style="background:#dc3545;">Delete All Customers</button>
-
-<h4>Import Customers from Excel/CSV</h4>
-<input type="file" id="importFile" accept=".xlsx,.xls,.csv">
-<button id="importBtn">Import Excel/CSV</button>
-<button id="exportBtn" style="background:#28a745;">Export All to Excel</button>
+<div class="btn-group">
+<button id="saveBtn">💾 Save Customer</button>
+<button id="clearBtn" style="background:#6c757d;">🔄 Clear Form</button>
+<button id="deleteAllBtn" style="background:#dc3545;">🗑️ Delete All Customers</button>
 </div>
 
-<h3>Search Customers</h3>
+<h4 style="margin-top:20px;">Import Customers from Excel/CSV</h4>
+<input type="file" id="importFile" accept=".xlsx,.xls,.csv,.xlsm,.xlsb,.ods">
+<div class="btn-group">
+<button id="importBtn">📥 Import Excel/CSV</button>
+<button id="exportBtn" style="background:#28a745;">📤 Export All to Excel</button>
+<button id="templateBtn" style="background:#17a2b8;">📋 Download Template</button>
+</div>
+<div id="importStatus"></div>
+</div>
+
+<h3>🔍 Search Customers</h3>
 <input type="text" id="searchInput" placeholder="Search by Name or Mobile">
 
-<h3>Customer List</h3>
+<h3>📋 Customer List (<span id="customerCount">0</span> customers)</h3>
 <table id="customerTable">
 <thead>
 <tr>
 <th>Name</th><th>Father/Husband</th><th>DOB</th><th>Mobiles</th><th>Email</th><th>Nature</th>
-<th>Present Address</th><th>Work Address</th><th>Selfy</th><th>GPS</th><th>Actions</th>
+<th>Present Address</th><th>Work Address</th><th>Selfie</th><th>GPS</th><th>Added By</th><th>Actions</th>
 </tr>
 </thead>
 <tbody></tbody>
 </table>
 
-<h3>Selfy + GPS Capture</h3>
-<video id="video" autoplay></video>
+<h3 style="margin-top:18px;">📸 Selfie + GPS Capture</h3>
+<video id="video" autoplay muted></video>
 <canvas id="canvas" style="display:none;"></canvas>
 <img id="photoPreview" src="">
 <div id="gpsInfo"></div>
-<button id="captureBtn">Capture Selfy + GPS</button>
+<button id="captureBtn">📷 Capture Selfie + GPS</button>
+<div id="captureStatus"></div>
+
+</div>
+
+<!-- ACTIVITY TAB -->
+<div id="activityTab" class="tab-content">
+<h2>📊 Activity Log</h2>
+<p class="small">Track all customer additions and modifications</p>
+<table id="activityTable">
+<thead>
+<tr>
+<th>Date & Time</th><th>Action</th><th>Customer</th><th>Employee</th><th>Details</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+</div>
+
+</div>
 
 <script>
-const webAppURL="https://script.google.com/macros/s/AKfycby-x0h2yrSHkM6yZsE44bbjraX6IlDXd1gklDzSDToqrvB3A1cEL26_V-qwGbF0vvMv/exec";
-let data=[], editingId=null;
+/*
+  Fixed single-file app:
+  - Uses localStorage for persistence (users/data/activity)
+  - Login fixed (admin PIN set to 2114 and login input limited to 4 digits)
+  - Event listeners attached
+  - Camera + GPS capture and saving
+  - Import/export basic XLSX usage
+*/
 
-// Form data
+// Helper: localStorage keys
+const LS_USERS = 'sfl_users';
+const LS_DATA = 'sfl_data';
+const LS_ACTIVITY = 'sfl_activity';
+
+// Default admin - PIN 4 digits
+const DEFAULT_USERS = [
+  { mobile: '9986303682', pin: '2114', name: 'ADMIN', role: 'admin', createdOn: new Date().toISOString() }
+];
+
+let data = [];
+let users = [];
+let activityLog = [];
+let currentUser = null;
+let editingId = null;
+let currentSelfie = '';
+let currentGPS = {};
+let videoStream = null;
+
+// Wait for XLSX library to be available (if needed)
+function checkXLSXLoaded(){
+  return new Promise((resolve) => {
+    if(typeof XLSX !== 'undefined') resolve();
+    else {
+      const check = setInterval(() => {
+        if(typeof XLSX !== 'undefined'){
+          clearInterval(check);
+          resolve();
+        }
+      }, 100);
+    }
+  });
+}
+
+// --- Persistence ---
+function loadFromStorage(){
+  try {
+    users = JSON.parse(localStorage.getItem(LS_USERS)) || DEFAULT_USERS;
+  } catch(e){
+    users = DEFAULT_USERS;
+  }
+  try {
+    data = JSON.parse(localStorage.getItem(LS_DATA)) || [];
+  } catch(e){
+    data = [];
+  }
+  try {
+    activityLog = JSON.parse(localStorage.getItem(LS_ACTIVITY)) || [];
+  } catch(e){
+    activityLog = [];
+  }
+}
+
+function saveToStorage(){
+  localStorage.setItem(LS_USERS, JSON.stringify(users));
+  localStorage.setItem(LS_DATA, JSON.stringify(data));
+  localStorage.setItem(LS_ACTIVITY, JSON.stringify(activityLog));
+}
+
+// --- Init ---
+function init(){
+  checkXLSXLoaded().then(() => {
+    // console.log('XLSX loaded or not required');
+  });
+
+  loadFromStorage();
+  attachInitialButtons();
+  checkLoginStatus();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+
+// --- Login / Logout ---
+function checkLoginStatus(){
+  if(currentUser){
+    showMainApp();
+  } else {
+    showLoginScreen();
+  }
+}
+
+function showLoginScreen(){
+  document.getElementById('loginScreen').style.display = 'block';
+  document.getElementById('mainApp').style.display = 'none';
+}
+
+function showMainApp(){
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('mainApp').style.display = 'block';
+  document.getElementById('currentUserName').innerText = currentUser.name;
+  document.getElementById('currentUserMobile').innerText = currentUser.mobile;
+  document.getElementById('currentUserRole').innerText = currentUser.role.toUpperCase();
+  if(currentUser.role === 'admin'){
+    document.getElementById('adminPanel').classList.remove('hidden');
+  } else {
+    document.getElementById('adminPanel').classList.add('hidden');
+  }
+  renderList();
+  renderActivityLog();
+  setupCamera();
+}
+
+function login(){
+  const mob = document.getElementById('loginMobile').value.trim();
+  const pin = document.getElementById('loginPin').value.trim();
+  const status = document.getElementById('loginStatus');
+
+  if(!/^\d{10}$/.test(mob)){
+    status.innerHTML = '<span class="error">Enter valid 10-digit mobile</span>';
+    return;
+  }
+  if(pin.length < 4){
+    status.innerHTML = '<span class="error">PIN must be at least 4 digits</span>';
+    return;
+  }
+
+  const u = users.find(x => x.mobile === mob && x.pin === pin);
+  if(u){
+    currentUser = u;
+    status.innerHTML = '<span class="success">✓ Login successful</span>';
+    setTimeout(() => {
+      status.innerHTML = '';
+      document.getElementById('loginMobile').value = '';
+      document.getElementById('loginPin').value = '';
+      showMainApp();
+    }, 500);
+  } else {
+    status.innerHTML = '<span class="error">Invalid mobile or PIN</span>';
+  }
+}
+
+function logout(){
+  if(confirm('Logout?')){
+    currentUser = null;
+    // stop camera
+    stopCamera();
+    showLoginScreen();
+  }
+}
+
+// --- Admin: employees ---
+function createEmployee(){
+  const name = (document.getElementById('empName').value || '').trim();
+  const mobile = (document.getElementById('empMobile').value || '').trim();
+  const pin = (document.getElementById('empPin').value || '').trim();
+  const role = document.getElementById('empRole').value;
+  const statusDiv = document.getElementById('empCreateStatus');
+
+  if(!name || !/^\d{10}$/.test(mobile) || pin.length !== 4){
+    statusDiv.innerHTML = '<span class="error">Please fill valid name, 10-digit mobile and 4-digit PIN</span>';
+    return;
+  }
+  if(users.some(u => u.mobile === mobile)){
+    statusDiv.innerHTML = '<span class="error">Mobile already exists</span>';
+    return;
+  }
+
+  const newUser = { name: name.toUpperCase(), mobile, pin, role, createdOn: new Date().toISOString(), createdBy: currentUser ? currentUser.mobile : 'INIT' };
+  users.push(newUser);
+  saveToStorage();
+  statusDiv.innerHTML = '<span class="success">Employee created</span>';
+  document.getElementById('empName').value = '';
+  document.getElementById('empMobile').value = '';
+  document.getElementById('empPin').value = '';
+  renderEmployeeList();
+  setTimeout(() => statusDiv.innerHTML = '', 2500);
+}
+
+function renderEmployeeList(){
+  const listDiv = document.getElementById('employeeList');
+  listDiv.innerHTML = '';
+  users.forEach(u => {
+    const card = document.createElement('div');
+    card.className = 'employee-card';
+    card.innerHTML = `
+      <div>
+        <span>${u.name}</span><br>
+        <small>📱 ${u.mobile} | ${u.role.toUpperCase()}</small>
+      </div>
+      ${u.mobile !== '9986303682' ? `<button onclick="deleteEmployee('${u.mobile}')" style="background:#dc3545;">Delete</button>` : '<span style="color:#28a745;">★ MASTER</span>'}
+    `;
+    listDiv.appendChild(card);
+  });
+}
+
+function deleteEmployee(mobile){
+  if(!confirm('Delete this employee?')) return;
+  users = users.filter(u => u.mobile !== mobile);
+  saveToStorage();
+  renderEmployeeList();
+}
+
+// --- Activity Log ---
+function logActivity(action, customerName = '', details = ''){
+  activityLog.unshift({
+    timestamp: new Date().toISOString(),
+    action, customerName,
+    employeeName: currentUser ? currentUser.name : 'SYSTEM',
+    employeeMobile: currentUser ? currentUser.mobile : '',
+    details
+  });
+  // keep recent 1000
+  if(activityLog.length > 2000) activityLog.length = 2000;
+  saveToStorage();
+  renderActivityLog();
+}
+
+function renderActivityLog(){
+  const tbody = document.querySelector('#activityTable tbody');
+  tbody.innerHTML = '';
+  activityLog.slice(0, 200).forEach(log => {
+    const tr = document.createElement('tr');
+    const d = new Date(log.timestamp);
+    tr.innerHTML = `
+      <td>${d.toLocaleString()}</td>
+      <td>${log.action}</td>
+      <td>${log.customerName}</td>
+      <td>${log.employeeName} (${log.employeeMobile})</td>
+      <td>${log.details}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// --- Customer CRUD ---
 function collectCustomerFormData(){
-  function getAddress(section,prefix){
+  function getAddress(prefix){
     return {
-      line1: section.querySelector('.'+prefix+'_line1').value,
-      line2: section.querySelector('.'+prefix+'_line2').value,
-      city: section.querySelector('.'+prefix+'_city').value,
-      district: section.querySelector('.'+prefix+'_dist').value,
-      state: section.querySelector('.'+prefix+'_state').value,
-      pincode: section.querySelector('.'+prefix+'_pin').value
+      line1: document.querySelector('.'+prefix+'_line1').value || '',
+      line2: document.querySelector('.'+prefix+'_line2').value || '',
+      city: document.querySelector('.'+prefix+'_city').value || '',
+      district: document.querySelector('.'+prefix+'_dist').value || '',
+      state: document.querySelector('.'+prefix+'_state').value || '',
+      pincode: document.querySelector('.'+prefix+'_pin').value || ''
     };
   }
+
   return {
     id: editingId || Date.now().toString(),
-    name: document.getElementById('name').value.toUpperCase(),
-    father: document.getElementById('father').value.toUpperCase(),
-    dob: document.getElementById('dob').value,
-    nature: document.getElementById('nature').value.toUpperCase(),
-    m1: document.getElementById('m1').value,
-    m2: document.getElementById('m2').value,
-    m3: document.getElementById('m3').value,
-    email: document.getElementById('email').value,
-    present: getAddress(document.getElementById('presentAddresses'),'p'),
-    work: getAddress(document.getElementById('workAddresses'),'w'),
-    selfieUrl:'',
-    gps:{}
+    name: (document.getElementById('name').value || '').toUpperCase(),
+    father: (document.getElementById('father').value || '').toUpperCase(),
+    dob: document.getElementById('dob').value || '',
+    nature: (document.getElementById('nature').value || '').toUpperCase(),
+    m1: document.getElementById('m1').value || '',
+    m2: document.getElementById('m2').value || '',
+    m3: document.getElementById('m3').value || '',
+    email: document.getElementById('email').value || '',
+    present: getAddress('p'),
+    work: getAddress('w'),
+    selfieUrl: currentSelfie || '',
+    gps: currentGPS || {},
+    addedBy: currentUser ? currentUser.name : 'N/A',
+    addedByMobile: currentUser ? currentUser.mobile : 'N/A',
+    addedOn: editingId ? (data.find(d=>d.id===editingId) || {}).addedOn || new Date().toISOString() : new Date().toISOString(),
+    lastModified: new Date().toISOString()
   };
 }
 
-// Local Storage
-function saveDataToLocal(){localStorage.setItem('customers',JSON.stringify(data));}
-function loadDataFromLocal(){data=JSON.parse(localStorage.getItem('customers')||'[]'); renderList();}
+function saveCustomer(){
+  if(!currentUser){
+    alert('Please login first.');
+    return;
+  }
+  const c = collectCustomerFormData();
+  if(!c.name || !c.m1){
+    alert('Name and at least Mobile 1 are required.');
+    return;
+  }
+  // if editing, replace
+  const idx = data.findIndex(d => d.id === c.id);
+  if(idx >= 0){
+    data[idx] = c;
+    logActivity('Updated Customer', c.name, `Updated by ${currentUser.name}`);
+  } else {
+    data.unshift(c);
+    logActivity('Added Customer', c.name, `Added by ${currentUser.name}`);
+  }
+  saveToStorage();
+  clearForm();
+  renderList();
+  alert('✓ Saved');
+}
 
-// Render table
-function renderList(){
-  const tbody=document.querySelector('#customerTable tbody'); tbody.innerHTML='';
-  data.forEach(c=>{
-    const tr=document.createElement('tr');
-    const presentAddr=`${c.present.line1}, ${c.present.line2}, ${c.present.city}, ${c.present.district}, ${c.present.state}, ${c.present.pincode}`;
-    const workAddr=`${c.work.line1}, ${c.work.line2}, ${c.work.city}, ${c.work.district}, ${c.work.state}, ${c.work.pincode}`;
-    tr.innerHTML=`
+function deleteCustomer(id){
+  if(!confirm('Delete this customer?')) return;
+  data = data.filter(d => d.id !== id);
+  saveToStorage();
+  renderList();
+  logActivity('Deleted Customer', id, `Deleted by ${currentUser ? currentUser.name : 'SYSTEM'}`);
+}
+
+function deleteAllCustomers(){
+  if(!confirm('Delete ALL customers? This cannot be undone on this device.')) return;
+  data = [];
+  saveToStorage();
+  renderList();
+  logActivity('Deleted All Customers', '', `By ${currentUser ? currentUser.name : 'SYSTEM'}`);
+  alert('All customers deleted');
+}
+
+function editCustomer(id){
+  editingId = id;
+  const c = data.find(d => d.id === id);
+  if(!c) return;
+  document.getElementById('name').value = c.name;
+  document.getElementById('father').value = c.father;
+  document.getElementById('dob').value = c.dob;
+  document.getElementById('nature').value = c.nature;
+  document.getElementById('m1').value = c.m1;
+  document.getElementById('m2').value = c.m2 || '';
+  document.getElementById('m3').value = c.m3 || '';
+  document.getElementById('email').value = c.email || '';
+  document.querySelector('.p_line1').value = c.present.line1 || '';
+  document.querySelector('.p_line2').value = c.present.line2 || '';
+  document.querySelector('.p_city').value = c.present.city || '';
+  document.querySelector('.p_dist').value = c.present.district || '';
+  document.querySelector('.p_state').value = c.present.state || '';
+  document.querySelector('.p_pin').value = c.present.pincode || '';
+  document.querySelector('.w_line1').value = c.work.line1 || '';
+  document.querySelector('.w_line2').value = c.work.line2 || '';
+  document.querySelector('.w_city').value = c.work.city || '';
+  document.querySelector('.w_dist').value = c.work.district || '';
+  document.querySelector('.w_state').value = c.work.state || '';
+  document.querySelector('.w_pin').value = c.work.pincode || '';
+  currentSelfie = c.selfieUrl || '';
+  currentGPS = c.gps || {};
+  if(currentSelfie){
+    const preview = document.getElementById('photoPreview');
+    preview.src = currentSelfie;
+    preview.style.display = 'block';
+  }
+  document.getElementById('gpsInfo').innerText = currentGPS.lat ? `Saved GPS: ${currentGPS.lat}, ${currentGPS.lon}` : '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function clearForm(){
+  document.getElementById('name').value='';
+  document.getElementById('father').value='';
+  document.getElementById('dob').value='';
+  document.getElementById('nature').value='';
+  document.getElementById('m1').value='';
+  document.getElementById('m2').value='';
+  document.getElementById('m3').value='';
+  document.getElementById('email').value='';
+  document.querySelector('.p_line1').value='';
+  document.querySelector('.p_line2').value='';
+  document.querySelector('.p_city').value='';
+  document.querySelector('.p_dist').value='';
+  document.querySelector('.p_state').value='';
+  document.querySelector('.p_pin').value='';
+  document.querySelector('.w_line1').value='';
+  document.querySelector('.w_line2').value='';
+  document.querySelector('.w_city').value='';
+  document.querySelector('.w_dist').value='';
+  document.querySelector('.w_state').value='';
+  document.querySelector('.w_pin').value='';
+  editingId = null;
+  currentSelfie = '';
+  currentGPS = {};
+  const preview = document.getElementById('photoPreview');
+  preview.style.display = 'none';
+  preview.src = '';
+  document.getElementById('gpsInfo').innerText = '';
+}
+
+// --- Render list & actions ---
+function formatCustomerAsText(c){
+  return `
+CUSTOMER: ${c.name}
+Father/Husband: ${c.father}
+DOB: ${c.dob}
+Nature: ${c.nature}
+Mobiles: ${c.m1}, ${c.m2 || 'N/A'}, ${c.m3 || 'N/A'}
+Email: ${c.email || 'N/A'}
+Present: ${c.present.line1} ${c.present.line2} ${c.present.city} ${c.present.district} ${c.present.state} - ${c.present.pincode}
+Work: ${c.work.line1} ${c.work.line2} ${c.work.city} ${c.work.district} ${c.work.state} - ${c.work.pincode}
+GPS: ${c.gps.lat ? c.gps.lat + ', ' + c.gps.lon : 'N/A'}
+Added by: ${c.addedBy}
+`.trim();
+}
+
+function copyCustomerData(id){
+  const c = data.find(d => d.id === id);
+  if(!c) return;
+  const text = formatCustomerAsText(c);
+  navigator.clipboard.writeText(text).then(()=> alert('Copied to clipboard')).catch(()=> alert('Copy failed'));
+}
+
+function sendToWhatsApp(id){
+  const c = data.find(d => d.id === id);
+  if(!c) return;
+  const text = formatCustomerAsText(c);
+  const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  window.open(url, '_blank');
+}
+
+function sendToWhatsAppNumber(id){
+  const c = data.find(d => d.id === id);
+  if(!c || !c.m1) return;
+  let mobile = c.m1.replace(/\D/g,'');
+  if(mobile.length === 10) mobile = '91' + mobile;
+  const url = `https://wa.me/${mobile}?text=${encodeURIComponent(formatCustomerAsText(c))}`;
+  window.open(url, '_blank');
+}
+
+function renderList(filteredData){
+  const tbody = document.querySelector('#customerTable tbody');
+  tbody.innerHTML = '';
+  const list = filteredData || data;
+  document.getElementById('customerCount').innerText = data.length;
+  list.forEach(c => {
+    const tr = document.createElement('tr');
+    const presentAddr = `${c.present.line1}, ${c.present.city}, ${c.present.state} - ${c.present.pincode}`;
+    const workAddr = `${c.work.line1}, ${c.work.city}, ${c.work.state} - ${c.work.pincode}`;
+    const gpsText = c.gps && c.gps.lat ? `${(+c.gps.lat).toFixed(4)}, ${(+c.gps.lon).toFixed(4)}` : 'N/A';
+    tr.innerHTML = `
       <td>${c.name}</td>
       <td>${c.father}</td>
       <td>${c.dob}</td>
-      <td>${c.m1},${c.m2},${c.m3}</td>
+      <td>${c.m1}${c.m2 ? ', ' + c.m2 : ''}</td>
       <td>${c.email}</td>
       <td>${c.nature}</td>
       <td>${presentAddr}</td>
       <td>${workAddr}</td>
-      <td>${c.selfieUrl?'<a href="'+c.selfieUrl+'" target="_blank">View</a>':''}</td>
-      <td>${c.gps.lat||''},${c.gps.lon||''}</td>
+      <td>${c.selfieUrl ? '<a href="'+c.selfieUrl+'" target="_blank">View</a>' : 'N/A'}</td>
+      <td>${gpsText}</td>
+      <td><small>${c.addedBy||'N/A'}</small></td>
       <td>
-        <button onclick="editCustomer('${c.id}')">Edit</button>
-        <button onclick="deleteCustomer('${c.id}')">Delete</button>
+        <div class="action-btns">
+          <button onclick="editCustomer('${c.id}')" style="background:#007bff;">Edit</button>
+          <button onclick="copyCustomerData('${c.id}')" style="background:#17a2b8;">Copy</button>
+          <button onclick="sendToWhatsApp('${c.id}')" style="background:#25d366;">WA</button>
+          <button onclick="sendToWhatsAppNumber('${c.id}')" style="background:#128c7e;">Send</button>
+          <button onclick="deleteCustomer('${c.id}')" style="background:#dc3545;">Del</button>
+        </div>
       </td>
     `;
     tbody.appendChild(tr);
   });
 }
 
-// Edit/Delete
-function editCustomer(id){
-  editingId=id; const c=data.find(d=>d.id===id);
-  document.getElementById('name').value=c.name;
-  document.getElementById('father').value=c.father;
-  document.getElementById('dob').value=c.dob;
-  document.getElementById('nature').value=c.nature;
-  document.getElementById('m1').value=c.m1;
-  document.getElementById('m2').value=c.m2;
-  document.getElementById('m3').value=c.m3;
-  document.getElementById('email').value=c.email;
-  document.querySelector('.p_line1').value=c.present.line1;
-  document.querySelector('.p_line2').value=c.present.line2;
-  document.querySelector('.p_city').value=c.present.city;
-  document.querySelector('.p_dist').value=c.present.district;
-  document.querySelector('.p_state').value=c.present.state;
-  document.querySelector('.p_pin').value=c.present.pincode;
-  document.querySelector('.w_line1').value=c.work.line1;
-  document.querySelector('.w_line2').value=c.work.line2;
-  document.querySelector('.w_city').value=c.work.city;
-  document.querySelector('.w_dist').value=c.work.district;
-  document.querySelector('.w_state').value=c.work.state;
-  document.querySelector('.w_pin').value=c.work.pincode;
+// --- Camera & GPS ---
+async function setupCamera(){
+  try {
+    const video = document.getElementById('video');
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio:false });
+    video.srcObject = videoStream;
+    video.play();
+  } catch(e){
+    console.warn('Camera not available:', e);
+  }
 }
 
-function deleteCustomer(id){if(confirm("Are you sure to delete this customer?")){data=data.filter(d=>d.id!==id);saveDataToLocal();renderList();}}
-
-document.getElementById('deleteAllBtn').addEventListener('click',()=>{
-  if(confirm("Are you sure to DELETE ALL customers? This action cannot be undone.")){data=[]; saveDataToLocal(); renderList();}
-});
-
-// Backup to Google Sheet
-function backupToGoogleSheet(customer){
-  fetch(webAppURL,{method:'POST',body:JSON.stringify(customer)})
-  .then(res=>res.text()).then(txt=>console.log('Backup Success:',txt))
-  .catch(err=>console.error('Backup Failed:',err));
+function stopCamera(){
+  if(videoStream){
+    videoStream.getTracks().forEach(t => t.stop());
+    videoStream = null;
+  }
 }
 
-// Save Customer
-document.getElementById('saveBtn').addEventListener('click',()=>{
-  const c=collectCustomerFormData();
-  if(editingId){data=data.map(d=>d.id===editingId?c:d);} else {data.unshift(c);}
-  saveDataToLocal(); backupToGoogleSheet(c); editingId=null; renderList();
-});
+function captureSelfieAndGPS(){
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const preview = document.getElementById('photoPreview');
+  const status = document.getElementById('captureStatus');
+  status.innerText = 'Capturing...';
+  if(video && video.videoWidth){
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const dataURL = canvas.toDataURL('image/jpeg', 0.8);
+    currentSelfie = dataURL;
+    preview.src = dataURL;
+    preview.style.display = 'block';
+  } else {
+    status.innerText = 'Camera not ready';
+  }
 
-loadDataFromLocal();
+  // get GPS (with timeout)
+  if(navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(function(pos){
+      currentGPS = { lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy };
+      document.getElementById('gpsInfo').innerText = `GPS: ${currentGPS.lat.toFixed(6)}, ${currentGPS.lon.toFixed(6)} (±${Math.round(currentGPS.accuracy)}m)`;
+      status.innerText = 'Captured selfie + GPS';
+    }, function(err){
+      currentGPS = {};
+      document.getElementById('gpsInfo').innerText = 'GPS not available';
+      status.innerText = 'Selfie captured (GPS failed)';
+    }, { timeout: 8000, maximumAge: 60000 });
+  } else {
+    document.getElementById('gpsInfo').innerText = 'GPS unsupported';
+    status.innerText = 'Selfie captured';
+  }
+}
 
-// Import Excel/CSV
-document.getElementById('importBtn').addEventListener('click',()=>{
-  const file=document.getElementById('importFile').files[0];
-  if(!file){alert('Select a file first'); return;}
-  const reader=new FileReader();
-  reader.onload=function(e){
-    const wb=XLSX.read(e.target.result,{type:'array'});
-    const ws=wb.Sheets[wb.SheetNames[0]];
-    const json=XLSX.utils.sheet_to_json(ws,{defval:""});
-    data=json.map(r=>({...r,id:r.id||Date.now().toString()}));
-    saveDataToLocal(); renderList(); alert('Import successful!');
+// --- Import / Export ---
+function downloadTemplate(){
+  const headers = ['name','father','dob','nature','m1','m2','m3','email','p_line1','p_line2','p_city','p_dist','p_state','p_pin','w_line1','w_line2','w_city','w_dist','w_state','w_pin'];
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([headers]);
+  XLSX.utils.book_append_sheet(wb, ws, 'template');
+  XLSX.writeFile(wb, 'customer_template.xlsx');
+}
+
+function exportAll(){
+  const arr = data.map(d => ({
+    name: d.name, father: d.father, dob: d.dob, nature: d.nature,
+    m1: d.m1, m2: d.m2, m3: d.m3, email: d.email,
+    p_line1: d.present.line1, p_line2: d.present.line2, p_city: d.present.city, p_dist: d.present.district, p_state: d.present.state, p_pin: d.present.pincode,
+    w_line1: d.work.line1, w_line2: d.work.line2, w_city: d.work.city, w_dist: d.work.district, w_state: d.work.state, w_pin: d.work.pincode,
+    gps_lat: d.gps.lat || '', gps_lon: d.gps.lon || '', addedBy: d.addedBy, addedOn: d.addedOn
+  }));
+  const ws = XLSX.utils.json_to_sheet(arr);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'customers');
+  XLSX.writeFile(wb, 'customers_export.xlsx');
+}
+
+function importFile(evt){
+  const file = document.getElementById('importFile').files[0];
+  const status = document.getElementById('importStatus');
+  if(!file){ status.innerText = 'Select a file first'; return; }
+  const reader = new FileReader();
+  reader.onload = function(e){
+    const dataArr = new Uint8Array(e.target.result);
+    const wb = XLSX.read(dataArr, { type: 'array' });
+    const wsName = wb.SheetNames[0];
+    const ws = wb.Sheets[wsName];
+    const json = XLSX.utils.sheet_to_json(ws, { defval: '' });
+    // Map rows into our structure (best-effort)
+    json.forEach(row => {
+      const id = Date.now().toString() + Math.floor(Math.random()*1000);
+      const item = {
+        id,
+        name: (row.name || row.Name || '').toString().toUpperCase(),
+        father: (row.father || row.Father || '').toString().toUpperCase(),
+        dob: row.dob || row.DOB || '',
+        nature: (row.nature || row.Nature || '').toString().toUpperCase(),
+        m1: (row.m1 || row.M1 || row.mobile || '').toString(),
+        m2: row.m2 || row.M2 || '',
+        m3: row.m3 || row.M3 || '',
+        email: row.email || row.Email || '',
+        present: {
+          line1: row.p_line1 || row.P_Line1 || '',
+          line2: row.p_line2 || '',
+          city: row.p_city || '',
+          district: row.p_dist || '',
+          state: row.p_state || '',
+          pincode: row.p_pin || ''
+        },
+        work: {
+          line1: row.w_line1 || '',
+          line2: row.w_line2 || '',
+          city: row.w_city || '',
+          district: row.w_dist || '',
+          state: row.w_state || '',
+          pincode: row.w_pin || ''
+        },
+        selfieUrl: '',
+        gps: {},
+        addedBy: currentUser ? currentUser.name : 'IMPORT',
+        addedByMobile: currentUser ? currentUser.mobile : 'IMPORT',
+        addedOn: new Date().toISOString(),
+        lastModified: new Date().toISOString()
+      };
+      data.push(item);
+    });
+    saveToStorage();
+    renderList();
+    status.innerText = `Imported ${json.length} rows`;
+    logActivity('Imported Customers', '', `${json.length} rows`);
+    setTimeout(()=> status.innerText = '', 4000);
   };
   reader.readAsArrayBuffer(file);
-});
+}
 
-// Export to Excel
-document.getElementById('exportBtn').addEventListener('click',()=>{
-  const ws=XLSX.utils.json_to_sheet(data);
-  const wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,ws,'Customers');
-  XLSX.writeFile(wb,'SFL_MFL_Customers.xlsx');
-});
-
-// Search
-document.getElementById('searchInput').addEventListener('input',e=>{
-  const val=e.target.value.toLowerCase();
-  const filtered=data.filter(c=>c.name.toLowerCase().includes(val)||c.m1.includes(val)||c.m2.includes(val)||c.m3.includes(val));
-  const tbody=document.querySelector('#customerTable tbody'); tbody.innerHTML='';
-  filtered.forEach(c=>{
-    const tr=document.createElement('tr');
-    const presentAddr=`${c.present.line1}, ${c.present.line2}, ${c.present.city}, ${c.present.district}, ${c.present.state}, ${c.present.pincode}`;
-    const workAddr=`${c.work.line1}, ${c.work.line2}, ${c.work.city}, ${c.work.district}, ${c.work.state}, ${c.work.pincode}`;
-    tr.innerHTML=`
-      <td>${c.name}</td>
-      <td>${c.father}</td>
-      <td>${c.dob}</td>
-      <td>${c.m1},${c.m2},${c.m3}</td>
-      <td>${c.email}</td>
-      <td>${c.nature}</td>
-      <td>${presentAddr}</td>
-      <td>${workAddr}</td>
-      <td>${c.selfieUrl?'<a href="'+c.selfieUrl+'" target="_blank">View</a>':''}</td>
-      <td>${c.gps.lat||''},${c.gps.lon||''}</td>
-      <td>
-        <button onclick="editCustomer('${c.id}')">Edit</button>
-        <button onclick="deleteCustomer('${c.id}')">Delete</button>
-      </td>
-    `;
-    tbody.appendChild(tr);
+// --- UI wiring ---
+function attachInitialButtons(){
+  document.getElementById('loginBtn').addEventListener('click', login);
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+  document.getElementById('createEmpBtn').addEventListener('click', createEmployee);
+  document.getElementById('saveBtn').addEventListener('click', saveCustomer);
+  document.getElementById('clearBtn').addEventListener('click', clearForm);
+  document.getElementById('deleteAllBtn').addEventListener('click', deleteAllCustomers);
+  document.getElementById('templateBtn').addEventListener('click', downloadTemplate);
+  document.getElementById('exportBtn').addEventListener('click', exportAll);
+  document.getElementById('importBtn').addEventListener('click', importFile);
+  document.getElementById('captureBtn').addEventListener('click', captureSelfieAndGPS);
+  document.getElementById('searchInput').addEventListener('input', function(e){
+    const q = this.value.trim().toLowerCase();
+    if(!q) renderList();
+    else {
+      const filtered = data.filter(d => (d.name||'').toLowerCase().includes(q) || (d.m1||'').includes(q) || (d.m2||'').includes(q) || (d.m3||'').includes(q));
+      renderList(filtered);
+    }
   });
-});
+  // initialize display
+  renderEmployeeList();
+  renderList();
+}
 
-// Selfy + GPS
-const video=document.getElementById('video');
-navigator.mediaDevices.getUserMedia({video:true}).then(stream=>video.srcObject=stream).catch(err=>console.error(err));
-document.getElementById('captureBtn').addEventListener('click',()=>{
-  const canvas=document.getElementById('canvas');
-  canvas.width=video.videoWidth; canvas.height=video.videoHeight;
-  const ctx=canvas.getContext('2d'); ctx.drawImage(video,0,0,canvas.width,canvas.height);
-  const imgData=canvas.toDataURL('image/png'); document.getElementById('photoPreview').src=imgData; document.getElementById('photoPreview').style.display='block';
-  if(navigator.geolocation){navigator.geolocation.getCurrentPosition(pos=>{
-    const lat=pos.coords.latitude, lon=pos.coords.longitude;
-    document.getElementById('gpsInfo').innerText=`Lat: ${lat}, Lon: ${lon}`;
-    if(editingId){ const cust=data.find(d=>d.id===editingId); cust.selfieUrl=imgData; cust.gps={lat,lon}; saveDataToLocal(); renderList();}
-  });}
-  alert('Selfy & GPS captured and saved!');
-});
+// --- Tab switch ---
+function switchTab(tab){
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  if(tab === 'customers'){
+    document.querySelector('[onclick="switchTab(\'customers\')"]').classList.add('active');
+    document.getElementById('customersTab').classList.add('active');
+  } else {
+    document.querySelector('[onclick="switchTab(\'activity\')"]').classList.add('active');
+    document.getElementById('activityTab').classList.add('active');
+  }
+}
+
+// Ensure save on unload
+window.addEventListener('beforeunload', function(){ saveToStorage(); stopCamera(); });
+
 </script>
-
 </body>
 </html>
